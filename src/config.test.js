@@ -30,6 +30,7 @@ const MANAGED_VARIABLES = [
   'LOG_INPUT_RECORD',
   'LOG_RESULT_RECORD',
   'MATCH_FAILURES_AS_NEW',
+  'ISSN_POSITIVE_WEIGHT',
   'MATCHING_TRESHOLD',
   'MAX_MATCHES',
   'MAX_CANDIDATES'
@@ -89,10 +90,18 @@ const BIB_SEARCH_SPECS = {
   CONTENTALT: [BSR.hostComponents, BSR.titleAuthorYearAlternates]
 };
 
+// NOTE: issn({positiveWeight})/publisher/carrierFamily/serialLevel require
+// @natlibfi/melinda-record-matching >= 6.1.0 (not yet published as of the
+// serial-matching-standard-ids branch); the installed published 6.0.x build
+// lacks these factories, so the config import (and these tests) fail until
+// the library release ships.
 const STANDARD_IDS_STRATEGY = [
   BF.hostComponent(),
   BF.isbn(),
-  BF.issn(),
+  BF.issn({positiveWeight: 0.75}),
+  BF.publisher(),
+  BF.carrierFamily(),
+  BF.serialLevel(),
   BF.publisherNumber(),
   BF.otherStandardIdentifier(),
   BF.authors(),
