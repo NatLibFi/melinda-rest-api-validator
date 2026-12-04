@@ -1106,6 +1106,79 @@ describe('runCli (cli sequential runs, per-run config)', () => {
   });
 });
 
+// --match-failures-as-new: an explicit flag value is authoritative for the
+// run, in both directions (an explicit 0 must disable the policy even when
+// the env default is 1), and the trace shows the effective value the
+// pipeline runs with
+describe('runCli (cli --match-failures-as-new is authoritative)', () => {
+  let recordFile;
+
+  before(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'validator-cli-'));
+    recordFile = join(dir, 'record.json');
+    writeFileSync(recordFile, JSON.stringify(record));
+  });
+
+  const run = async (argv) => {
+    // would-skip run: no pipeline and no SRU traffic, but the per-run config
+    // import (where the env/flag interplay is resolved) still happens
+    return runCli([...argv, '--unique', 'off', '--merge', 'off', '--validate', 'off']);
+  };
+
+  it('Should let an explicit 0 override an env default of 1', async () => {
+    const previous = process.env.MATCH_FAILURES_AS_NEW;
+    process.env.MATCH_FAILURES_AS_NEW = '1';
+    try {
+      const {trace} = await run([recordFile, '--match-failures-as-new', '0']);
+
+      // the trace shows the effective value, not just the flag
+      assert.strictEqual(trace.options.matchFailuresAsNew, false);
+      // the run's config default carries the explicit 0, so the pipeline's
+      // falsy-explicit fallback cannot re-enable the policy
+      assert.strictEqual(process.env.MATCH_FAILURES_AS_NEW, '0');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.MATCH_FAILURES_AS_NEW;
+      } else {
+        process.env.MATCH_FAILURES_AS_NEW = previous;
+      }
+    }
+  });
+
+  it('Should let an explicit 1 override an env default of 0', async () => {
+    const previous = process.env.MATCH_FAILURES_AS_NEW;
+    process.env.MATCH_FAILURES_AS_NEW = '0';
+    try {
+      const {trace} = await run([recordFile, '--match-failures-as-new', '1']);
+
+      assert.strictEqual(trace.options.matchFailuresAsNew, true);
+      assert.strictEqual(process.env.MATCH_FAILURES_AS_NEW, '1');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.MATCH_FAILURES_AS_NEW;
+      } else {
+        process.env.MATCH_FAILURES_AS_NEW = previous;
+      }
+    }
+  });
+
+  it('Should fall back to the env value when the flag is absent', async () => {
+    const previous = process.env.MATCH_FAILURES_AS_NEW;
+    process.env.MATCH_FAILURES_AS_NEW = '1';
+    try {
+      const {trace} = await run([recordFile]);
+
+      assert.strictEqual(trace.options.matchFailuresAsNew, true);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.MATCH_FAILURES_AS_NEW;
+      } else {
+        process.env.MATCH_FAILURES_AS_NEW = previous;
+      }
+    }
+  });
+});
+
 // Self-invocation guard: the CLI must run main() when launched through a
 // symlink (e.g. the .bin/melinda-validator-cli link from npm link or a local
 // install). import.meta.url is realpathed by Node while argv[1] is the literal

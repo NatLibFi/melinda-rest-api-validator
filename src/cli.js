@@ -423,6 +423,13 @@ function applyCliEnv(args, sruUrl, recordType) {
   if (args.matchSelectorRules) {
     process.env.MATCH_SELECTOR_RULES = args.matchSelectorRules;
   }
+  if (args.matchFailuresAsNew !== undefined) {
+    // The pipeline treats a falsy explicit operation setting the same as an
+    // absent one (falling back to the config default), so the explicit flag
+    // is written into the env the per-run config import reads; that makes an
+    // explicit 0 disable the policy as well
+    process.env.MATCH_FAILURES_AS_NEW = args.matchFailuresAsNew ? '1' : '0';
+  }
   // CLI always wants the matcher stage reports, also for zero-match records
   process.env.LOG_NO_MATCHES = process.env.LOG_NO_MATCHES || '1';
   // Keep the trace output clean: suppress library log noise by default (override with env LOG_LEVEL)
@@ -565,7 +572,10 @@ function buildTrace({args, sruUrl, validatorOptions, merge, logItems, outcome, o
       sruMode,
       stubFile: args.stubResults ?? args.replay ?? null,
       captureFile: args.record ?? null,
-      matchFailuresAsNew: args.matchFailuresAsNew,
+      // Effective value: the explicit flag when given (applyCliEnv mirrors it
+      // into the env before the per-run config import), the env/config default
+      // otherwise — this is what the pipeline actually runs with
+      matchFailuresAsNew: validatorOptions.matchFailuresAsNew,
       matchPackages: validatorOptions.matchOptionsList.map(o => o.matchPackageName),
       matchSelectorRules: validatorOptions.matchSelectorRules,
       stopWhenFound: validatorOptions.stopWhenFound,
@@ -631,7 +641,7 @@ export function printTrace(trace) {
   if (options.captureFile) {
     console.log(`SRU capture: ${options.captureFile}`);
   }
-  console.log(`Options:   operation=${options.operation} recordType=${options.recordType}${options.targetId ? ` targetId=${options.targetId}` : ''} merge=${options.merge} unique=${options.unique} validate=${options.validate} matchFailuresAsNew=${options.matchFailuresAsNew ?? 'config-default'} packages=${options.matchPackages.join(',')} selectorRules=${options.matchSelectorRules.join(',')} stopWhenFound=${options.stopWhenFound} thresholds=${JSON.stringify(options.thresholds)}`);
+  console.log(`Options:   operation=${options.operation} recordType=${options.recordType}${options.targetId ? ` targetId=${options.targetId}` : ''} merge=${options.merge} unique=${options.unique} validate=${options.validate} matchFailuresAsNew=${options.matchFailuresAsNew} packages=${options.matchPackages.join(',')} selectorRules=${options.matchSelectorRules.join(',')} stopWhenFound=${options.stopWhenFound} thresholds=${JSON.stringify(options.thresholds)}`);
   console.log('');
   console.log(`Matcher stages (${trace.matcherReports.length}):`);
   for (const report of trace.matcherReports) {
