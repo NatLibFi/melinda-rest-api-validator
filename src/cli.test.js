@@ -1028,6 +1028,84 @@ describe('runCli (cli --record / --replay round-trip)', () => {
   });
 });
 
+// Sequential same-record-type runs in one process: the config is built at
+// module load from the environment (including the SRU endpoint the SRU
+// clients are pointed at), so each run must get its own config built from its
+// own --sru-url; a run keyed on the wrong endpoint would miss its fixture and
+// the stub fetch would fall through to the network
+describe('runCli (cli sequential runs, per-run config)', () => {
+  let recordFile;
+  let captureA;
+  let captureB;
+  const originalFetch = globalThis.fetch;
+  const urlA = 'http://sru-cli-seq-a.example/bib/prv';
+  const urlB = 'http://sru-cli-seq-b.example/bib/prv';
+
+  before(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'validator-cli-'));
+    recordFile = join(dir, 'record.json');
+    captureA = join(dir, 'capture-a.json');
+    captureB = join(dir, 'capture-b.json');
+    writeFileSync(recordFile, JSON.stringify(record));
+  });
+
+  it('Should build each run\'s SRU clients from that run\'s own endpoint, and replay run B offline', async () => {
+    // Run A: record a capture against endpoint A (fake "live" SRU)
+    globalThis.fetch = async () => new Response(sruResponseXml, {status: 200, headers: {'Content-Type': 'text/xml'}});
+    let recordedA;
+    try {
+      const resultA = await runCli([recordFile, '--sru-url', urlA, '--match-packages', 'IDS', '--record', captureA]);
+      recordedA = resultA.trace;
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.strictEqual(recordedA.outcome.kind, 'conflict');
+    const capturedA = JSON.parse(readFileSync(captureA, 'utf8'));
+    assert.ok(capturedA.entries.length > 0);
+    for (const entry of capturedA.entries) {
+      assert.ok(entry.url.startsWith(urlA));
+    }
+
+    // Run B: same record type, different endpoint; all traffic must be keyed
+    // on B's own endpoint, not the endpoint of the run before it
+    globalThis.fetch = async () => new Response(sruResponseXml, {status: 200, headers: {'Content-Type': 'text/xml'}});
+    let recordedB;
+    try {
+      const resultB = await runCli([recordFile, '--sru-url', urlB, '--match-packages', 'IDS', '--record', captureB]);
+      recordedB = resultB.trace;
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.strictEqual(recordedB.outcome.kind, 'conflict');
+    const capturedB = JSON.parse(readFileSync(captureB, 'utf8'));
+    assert.ok(capturedB.entries.length > 0);
+    for (const entry of capturedB.entries) {
+      assert.ok(entry.url.startsWith(urlB));
+    }
+
+    // Run C: replay B's capture fully offline; the sentinel fetch proves the
+    // replay never falls back to the network
+    let fetchCalls = 0;
+    globalThis.fetch = async () => {
+      fetchCalls += 1;
+      throw new Error('network disabled in test');
+    };
+    let replayed;
+    let exitCode;
+    try {
+      const resultC = await runCli([recordFile, '--sru-url', urlB, '--match-packages', 'IDS', '--replay', captureB]);
+      replayed = resultC.trace;
+      exitCode = resultC.exitCode;
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.strictEqual(exitCode, 0);
+    assert.strictEqual(replayed.outcome.kind, 'conflict');
+    assert.deepStrictEqual(replayed.outcome.ids, [CANDIDATE_ID]);
+    assert.strictEqual(fetchCalls, 0);
+  });
+});
+
 // Self-invocation guard: the CLI must run main() when launched through a
 // symlink (e.g. the .bin/melinda-validator-cli link from npm link or a local
 // install). import.meta.url is realpathed by Node while argv[1] is the literal

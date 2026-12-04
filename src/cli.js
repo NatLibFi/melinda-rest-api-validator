@@ -23,9 +23,9 @@
  *
  * Note: src/config.js reads env vars at module load. The CLI applies its
  * options to process.env BEFORE importing config.js. The config import is
- * keyed by the resolved record type, so within one process each record type
- * gets its config from the environment as set by the first runCli() call
- * that used it.
+ * keyed per run, so every runCli() call gets its config from the environment
+ * as set by that call (a second run for the same record type does not reuse
+ * the first run's SRU endpoint).
  */
 /* eslint-disable no-console */
 import {readFileSync, writeFileSync, realpathSync} from 'node:fs';
@@ -468,13 +468,17 @@ function suppressEnvNoise(logLevel) {
   };
 }
 
-// config.js is imported keyed by the record type: it reads env at module
-// load and Node caches modules per URL, so each record type within one
-// process gets its config from the environment set by the first runCli()
-// call that used it
+// config.js is imported keyed per run: it reads env at module load and Node
+// caches modules per URL, so keying by the record type alone would make a
+// second run for the same record type reuse the first run's config (and its
+// SRU endpoint). The per-run import key forces a fresh config built from the
+// environment this run just set
+let configImportCount = 0;
+
 async function loadValidator(recordType) {
+  configImportCount += 1;
   const [{validatorOptions}, {validationsFactory}, {MarcRecord}, {fixes}] = await Promise.all([
-    import(`./config.js?recordType=${recordType}`),
+    import(`./config.js?recordType=${recordType}&run=${configImportCount}`),
     import('./interfaces/validator/validations.js'),
     import('@natlibfi/marc-record'),
     import('@natlibfi/melinda-rest-api-commons')
