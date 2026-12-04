@@ -82,7 +82,17 @@ export default function ({amqpOperator, mongoOperator, splitterOptions, mongoLog
           logger.silly(`Record number ${recordNumber}`);
 
           // SequenceNumber instead of recordNumber here - failed 'records' count as records
-          promises.push(transform(data, sequenceNumber));
+          const recordPromise = transform(data, sequenceNumber);
+          // Contain a mid-stream transform rejection (e.g. a sendToQueue failure):
+          // without a handler it would be unhandled until Promise.all at 'end' and
+          // exit the worker. Fail the bulk instead - a queue failure is a stream-level
+          // error, like any non-record reader error.
+          recordPromise.catch(error => {
+            logger.debug(`Transform of record ${sequenceNumber} failed: ${error.message}`);
+            logError(error);
+            reject(new ApiError(httpStatus.INTERNAL_SERVER_ERROR, `Queue error! (${sequenceNumber}) ${error.message}`));
+          });
+          promises.push(recordPromise);
 
           log100thQueue(recordNumber, 'read');
 

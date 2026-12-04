@@ -257,4 +257,66 @@ describe('toMarcRecords (stream splitting)', () => {
       assert.deepStrictEqual(amqpOperator.state.sent, []);
     });
   });
+
+  describe('toMarcRecords (transform rejection containment)', () => {
+    it('Should fail the bulk with a queue error when sendToQueue rejects mid-stream', async () => {
+      // A sendToQueue rejection mid-stream (before 'end') used to be unhandled
+      // until Promise.all at stream end - an unhandledRejection that exits the
+      // worker. It must be contained at push time and fail the bulk instead.
+      const unhandled = [];
+      const onUnhandledRejection = (reason) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandledRejection);
+      const previousLogLevel = process.env.LOG_LEVEL;
+      process.env.LOG_LEVEL = 'debug';
+      const captured = [];
+      const stdoutStream = process.stdout;
+      const originalWrite = stdoutStream.write.bind(stdoutStream);
+      process.stdout.write = (chunk, ...args) => {captured.push(String(chunk)); return originalWrite(chunk, ...args);};
+
+      const records = [
+        makeRecord([{tag: '245', ind1: '1', ind2: ' ', subfields: [{code: 'a', value: 'first record.'}]}]),
+        makeRecord([{tag: '245', ind1: '1', ind2: ' ', subfields: [{code: 'a', value: 'second record.'}]}])
+      ];
+      const amqpOperator = {
+        checkQueue: async () => [],
+        sendToQueue: async (args) => {
+          if (amqpOperator.state.sent.length === 1) {
+            throw new Error('amqp down');
+          }
+          amqpOperator.state.sent.push(args);
+        },
+        removeQueue: (queue) => amqpOperator.state.removed.push(queue),
+        state: {checked: [], sent: [], removed: []}
+      };
+      const mongoOperator = {pushMessages: async () => [], setBlobSize: async () => []};
+      const mongoLogOperator = createFakeMongoLogOperator();
+      const {streamToRecords} = streamToRecordsFactory({
+        amqpOperator, mongoOperator, mongoLogOperator,
+        splitterOptions: {failBulkOnError: false, keepSplitterReport: 'NONE'}
+      });
+      const headers = {operation: 'CREATE', correlationId: 'corr-sendfail', cataloger: {id: 'user1'}};
+
+      try {
+        await assert.rejects(streamToRecords({
+          correlationId: 'corr-sendfail', headers, contentType: 'application/json',
+          stream: Readable.from([JSON.stringify(records)]), validateRecords: false, noop: false, failOnError: false
+        }), (err) => {
+          assert.strictEqual(err.status, 500);
+          assert.match(err.payload, /Queue error! \(2\) amqp down/u);
+          return true;
+        });
+        await settle();
+      } finally {
+        process.removeListener('unhandledRejection', onUnhandledRejection);
+        process.stdout.write = originalWrite;
+        if (previousLogLevel === undefined) delete process.env.LOG_LEVEL; else process.env.LOG_LEVEL = previousLogLevel;
+      }
+      // The rejection was handled at push time, never left unhandled.
+      assert.deepStrictEqual(unhandled, []);
+      const output = captured.join('');
+      assert.ok(output.includes('Transform of record 2 failed: amqp down'), 'output did not contain the transform containment line');
+      // Only the first record reached the queue.
+      assert.strictEqual(amqpOperator.state.sent.length, 1);
+    });
+  });
 });
