@@ -430,8 +430,10 @@ function applyCliEnv(args, sruUrl, recordType) {
     // explicit 0 disable the policy as well
     process.env.MATCH_FAILURES_AS_NEW = args.matchFailuresAsNew ? '1' : '0';
   }
-  // CLI always wants the matcher stage reports, also for zero-match records
-  process.env.LOG_NO_MATCHES = process.env.LOG_NO_MATCHES || '1';
+  // CLI always wants the matcher stage reports, also for zero-match records;
+  // set unconditionally so an explicit env LOG_NO_MATCHES=0 from the
+  // surrounding environment cannot suppress the stage reports
+  process.env.LOG_NO_MATCHES = '1';
   // Keep the trace output clean: suppress library log noise by default (override with env LOG_LEVEL)
   process.env.LOG_LEVEL = process.env.LOG_LEVEL || 'error';
 }

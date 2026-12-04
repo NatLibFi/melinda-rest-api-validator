@@ -639,6 +639,48 @@ describe('runCli (cli entry gate, stubbed SRU)', () => {
     assert.strictEqual(trace.candidates.length, 0);
   });
 
+  it('Should still report the matcher stages for a zero-match record when the env has LOG_NO_MATCHES=0', async () => {
+    // Fresh process (spawned CLI): the config reads LOG_NO_MATCHES at module
+    // load, so an explicit env 0 would suppress the zero-match stage reports
+    // unless the CLI forces them on
+    const dir = mkdtempSync(join(tmpdir(), 'validator-cli-'));
+    const childRecordFile = join(dir, 'record.json');
+    const captureFile = join(dir, 'capture.json');
+    const outputFile = join(dir, 'trace.json');
+    writeFileSync(childRecordFile, JSON.stringify(record));
+
+    // Record a zero-match capture from this process (fake SRU) for the spawned
+    // run to replay offline
+    const parentFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(emptySruResponseXml, {status: 200, headers: {'Content-Type': 'text/xml'}});
+    try {
+      await runCli([childRecordFile, '--sru-url', SRU_URL, '--match-packages', 'IDS', '--record', captureFile]);
+    } finally {
+      globalThis.fetch = parentFetch;
+    }
+
+    const result = spawnSync(process.execPath, [
+      fileURLToPath(new URL('./cli.js', import.meta.url)),
+      childRecordFile,
+      '--sru-url', SRU_URL,
+      '--match-packages', 'IDS',
+      '--replay', captureFile,
+      '-o', outputFile
+    ], {
+      encoding: 'utf8',
+      env: {...process.env, LOG_NO_MATCHES: '0'}
+    });
+    assert.strictEqual(result.status, 0, `spawned CLI failed: ${result.stderr}`);
+
+    const trace = JSON.parse(readFileSync(outputFile, 'utf8'));
+    // the CLI always wants the matcher stage reports, even for zero-match
+    // records: an explicit env LOG_NO_MATCHES=0 must not suppress them
+    assert.strictEqual(trace.outcome.kind, 'create');
+    assert.strictEqual(trace.matcherReports.length, 1);
+    assert.strictEqual(trace.matcherReports[0].matcherName, 'IDS');
+    assert.strictEqual(trace.matcherReports[0].matchAmount, 0);
+  });
+
   it('Should report WOULD_SKIP_VALIDATION for UPDATE when the gate is off', async () => {
     fetchCalls = 0;
     const {trace, exitCode} = await runCli([recordFile, '--sru-url', SRU_URL, '--operation', 'UPDATE', '--target-id', CANDIDATE_ID, '--unique', 'off']);
