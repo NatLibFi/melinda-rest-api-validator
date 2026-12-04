@@ -401,6 +401,9 @@ describe('runCli (cli pipeline wiring, stubbed SRU)', () => {
     assert.deepStrictEqual(trace.outcome.ids, [CANDIDATE_ID]);
     assert.strictEqual(trace.options.merge, false);
     assert.deepStrictEqual(trace.options.matchPackages, ['IDS']);
+    // the trace reports the configured detection threshold (the misspelled
+    // key would resolve to undefined and show up as null)
+    assert.deepStrictEqual(trace.options.thresholds, [0.8999]);
 
     // IDS matcher stage report: found the candidate at the IDS stage
     const [idsReport] = trace.matcherReports;

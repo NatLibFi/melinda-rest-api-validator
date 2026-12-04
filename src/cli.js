@@ -580,7 +580,7 @@ function buildTrace({args, sruUrl, validatorOptions, merge, logItems, outcome, o
       matchSelectorRules: validatorOptions.matchSelectorRules,
       stopWhenFound: validatorOptions.stopWhenFound,
       acceptZeroWithMaxCandidates: validatorOptions.acceptZeroWithMaxCandidates,
-      thresholds: validatorOptions.matchOptionsList.map(o => o.detection.treshold)
+      thresholds: validatorOptions.matchOptionsList.map(o => o.detection.threshold)
     },
     matcherReports: matchLog ? matchLog.matcherReports : [],
     candidates: (matchLog ? matchLog.matchResult : []).map(summarizeCandidate),
