@@ -221,8 +221,14 @@ export async function validationsFactory(
       logger.debug(`mergeResult: ${JSON.stringify(mergeResult)}`);
       const mergeValidationResult = {merged: mergeResult.status, mergedId: id, preference: preference.value};
 
-      // Log merge-action here
-      await logMergeAction(mongoLogOperator, {headers, record, existingRecord, id, preference, mergeResult});
+      // Log merge-action here (best effort: a log-write failure must not
+      // turn a successfully merged record into a "Merge errored" 422)
+      try {
+        await logMergeAction(mongoLogOperator, {headers, record, existingRecord, id, preference, mergeResult});
+      } catch (logErr) {
+        logger.debug(`mergeRecordForUpdates: logging the merge action failed: ${JSON.stringify(logErr)}`);
+        logError(logErr);
+      }
 
       logger.verbose(`PostMergeFixing merged record: ${JSON.stringify(postMergeFixOptions)}`);
       const postMergeFixedRecordObject = await fixRecord(mergeResult.record, postMergeFixOptions);
@@ -377,8 +383,14 @@ export async function validationsFactory(
 
       // Should we write merge-note here?
 
-      // Log merge-action here
-      await logMergeAction(mongoLogOperator, {headers, record, existingRecord: validatedMatchResult.candidate.record, id: validatedMatchResult.candidate.id, preference: validatedMatchResult.preference, mergeResult});
+      // Log merge-action here (best effort: a log-write failure must not
+      // turn a successfully merged record into a "Merge errored" 422)
+      try {
+        await logMergeAction(mongoLogOperator, {headers, record, existingRecord: validatedMatchResult.candidate.record, id: validatedMatchResult.candidate.id, preference: validatedMatchResult.preference, mergeResult});
+      } catch (logErr) {
+        logger.debug(`mergeValidatedMatchResults: logging the merge action failed: ${JSON.stringify(logErr)}`);
+        logError(logErr);
+      }
 
       const newHeaders = updateHeadersAfterMerge({mergeValidationResult, headers});
 

@@ -43,6 +43,24 @@ function makeLogOperator() {
   return {logItems, addLogItem(item) {logItems.push(item);}};
 }
 
+// mongoLogOperator fake that fails only the merge-log write: simulates a
+// Mongo failure at the MERGE_LOG write site while other log items pass
+function makeFailingMergeLogOperator() {
+  const logItems = [];
+  const attempts = [];
+  return {
+    logItems,
+    attempts,
+    addLogItem: async (item) => {
+      attempts.push(item.logItemType);
+      if (item.logItemType === 'MERGE_LOG') {
+        throw new Error('mongo down');
+      }
+      logItems.push(item);
+    }
+  };
+}
+
 function matchResult(options = {}) {
   const {matches = [], matchStatus = {status: true, stopReason: ''}, conversionFailures = [], candidateCount = 0} = options;
   return {matches, matchStatus, conversionFailures, candidateCount};
@@ -79,8 +97,7 @@ function catField(value) {
   return {tag: 'CAT', ind1: ' ', ind2: ' ', subfields: [{code: 'a', value: value}]};
 }
 
-async function makeUpdateValidations({sruClient, fixRecord = async (r) => r.toObject(), options = {}}) {
-  const logOperator = makeLogOperator();
+async function makeUpdateValidations({sruClient, fixRecord = async (r) => r.toObject(), options = {}, logOperator = makeLogOperator()}) {
   const {updateValidations} = await validationsFactory(
     logOperator,
     fixRecord,
@@ -101,8 +118,7 @@ function matchesFromFixture(dir) {
   }));
 }
 
-async function makeCreateValidations({matchers, sruClient, options = {}, record, fixRecord = async (r) => r.toObject()}) {
-  const logOperator = makeLogOperator();
+async function makeCreateValidations({matchers, sruClient, options = {}, record, fixRecord = async (r) => r.toObject(), logOperator = makeLogOperator()}) {
   const {createValidations} = await validationsFactory(
     logOperator,
     fixRecord,
@@ -357,6 +373,27 @@ describe('createValidations (merge, valid match)', () => {
       assert.match(err.payload.message, /Merge errored: fix boom/u);
       return true;
     });
+  });
+
+  it('Should merge successfully when the merge-log write fails', async () => {
+    // A Mongo failure at the MERGE_LOG write site must be logged, not
+    // misreported as a "Merge errored" 422 on a successfully merged record
+    const record = incomingRecord('01-single-valid');
+    const matches = matchesFromFixture('01-single-valid');
+    const matchers = [async () => matchResult({matches, candidateCount: matches.length})];
+    const sruClient = makeSruClient({cand1: matches[0].candidate.record});
+    const headers = makeHeaders({}, {merge: true});
+    const logOperator = makeFailingMergeLogOperator();
+    const {createValidations} = await makeCreateValidations({matchers, sruClient, record, logOperator});
+
+    const {result, headers: newHeaders} = await createValidations({record, headers});
+
+    assert.equal(result.failed, false);
+    assert.equal(newHeaders.operation, 'UPDATE');
+    assert.equal(newHeaders.id, 'cand1');
+    // the merge-log write was attempted and failed, the MATCH_LOG went through
+    assert.deepStrictEqual(logOperator.attempts, ['MATCH_LOG', 'MERGE_LOG']);
+    assert.deepStrictEqual(logOperator.logItems.map(({logItemType}) => logItemType), ['MATCH_LOG']);
   });
 });
 
@@ -868,5 +905,24 @@ describe('updateValidations (merge for updates)', () => {
       assert.match(err.payload.message, /Merge errored: fix boom/u);
       return true;
     });
+  });
+
+  it('Should merge successfully when the merge-log write fails', async () => {
+    // A Mongo failure at the MERGE_LOG write site must be logged, not
+    // misreported as a "Merge errored" 422 on a successfully merged record
+    const {existing, incoming} = makePair();
+    const sruClient = makeSruClient({[updateId]: existing});
+    const headers = mergeHeaders();
+    const logOperator = makeFailingMergeLogOperator();
+    const {updateValidations} = await makeUpdateValidations({sruClient, logOperator});
+
+    const {result, headers: newHeaders} = await updateValidations({updateId, updateRecord: incoming, headers});
+
+    assert.equal(result.failed, false);
+    assert.equal(newHeaders.operation, 'UPDATE');
+    assert.equal(newHeaders.id, updateId);
+    // the merge-log write was attempted and failed, no log items persisted
+    assert.deepStrictEqual(logOperator.attempts, ['MERGE_LOG']);
+    assert.deepStrictEqual(logOperator.logItems, []);
   });
 });
