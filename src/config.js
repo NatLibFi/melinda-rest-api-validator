@@ -195,7 +195,7 @@ function generateStrategy(validatorMatchPackage) {
         matchDetection.features.bib.setVolumeLevel(),
         matchDetection.features.bib.issn({positiveWeight: issnPositiveWeight}),
         matchDetection.features.bib.publisher(),
-        matchDetection.features.bib.carrierFamily(),
+        matchDetection.features.bib.f338(),
         matchDetection.features.bib.serialLevel(),
         matchDetection.features.bib.publisherNumber(),
         matchDetection.features.bib.otherStandardIdentifier(),
