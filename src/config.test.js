@@ -98,6 +98,7 @@ const BIB_SEARCH_SPECS = {
 const STANDARD_IDS_STRATEGY = [
   BF.hostComponent(),
   BF.isbn(),
+  BF.setVolumeLevel(),
   BF.issn({positiveWeight: 0.75}),
   BF.publisher(),
   BF.f338(),
