@@ -90,11 +90,8 @@ const BIB_SEARCH_SPECS = {
   CONTENTALT: [BSR.hostComponents, BSR.titleAuthorYearAlternates]
 };
 
-// NOTE: issn({positiveWeight})/publisher/f338/serialLevel require
-// @natlibfi/melinda-record-matching >= 6.1.0 (not yet published as of the
-// serial-matching-standard-ids branch); the installed published 6.0.x build
-// lacks these factories, so the config import (and these tests) fail until
-// the library release ships.
+// NOTE: issn({positiveWeight})/publisher/f338/serialLevel/setVolumeLevel
+// require @natlibfi/melinda-record-matching >= 6.1.0 (pinned in package.json).
 const STANDARD_IDS_STRATEGY = [
   BF.hostComponent(),
   BF.isbn(),
