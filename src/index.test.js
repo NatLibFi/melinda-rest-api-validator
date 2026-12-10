@@ -17,8 +17,11 @@ const BASE_ENV = {RECORD_TYPE: 'bib', SRU_URL: 'http://sru.test'};
 
 // Runs src/index.js in a subprocess and resolves with its exit code and
 // combined output. Optionally kills the child after a delay so signal
-// handlers can be exercised while the app loop is pending.
-const runIndex = (env, {signalAfterMs = null, signal = null, nodeArgs = []} = {}) =>
+// handlers can be exercised while the app loop is pending. When readyGate
+// is given, the signal is sent as soon as the gate resolves (the fixed
+// delay remains as a fallback), so the signal cannot land before the
+// child's own handlers are registered.
+const runIndex = (env, {signalAfterMs = null, signal = null, nodeArgs = [], readyGate = null} = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [...nodeArgs, INDEX_PATH], {env: {...process.env, ...env}});
     let output = '';
@@ -27,6 +30,9 @@ const runIndex = (env, {signalAfterMs = null, signal = null, nodeArgs = []} = {}
     if (signalAfterMs) {
       const timer = setTimeout(() => child.kill(signal), signalAfterMs);
       timer.unref();
+      if (readyGate) {
+        readyGate.then(() => child.kill(signal)).catch(() => {});
+      }
     }
     // Hard-kill safety net: no test may ever orphan a child. Unref'd so it
     // cannot itself keep the process alive; cleared when the child exits.
@@ -49,6 +55,14 @@ describe('index (subprocess: process entry wiring)', () => {
   let mongoUri;
   const liveSockets = new Set();
 
+  // Resolves on the next socket the child opens. The child only connects to
+  // the fake mongo after config loads and the app starts, so this proves its
+  // signal handlers are registered before a test sends the signal.
+  const nextConnection = () =>
+    new Promise((resolve) => {
+      socketServer.once('connection', resolve);
+    });
+
   before(async () => {
     socketServer = net.createServer();
     socketServer.on('connection', (socket) => {
@@ -68,15 +82,17 @@ describe('index (subprocess: process entry wiring)', () => {
   }));
 
   it('exits with code 1 and logs the signal on SIGTERM', async () => {
+    const ready = nextConnection();
     const {exitCode, output} = await runIndex({...BASE_ENV, MONGO_URI: mongoUri},
-      {signalAfterMs: 3000, signal: 'SIGTERM'});
+      {signalAfterMs: 3000, signal: 'SIGTERM', readyGate: ready});
     assert.strictEqual(exitCode, 1);
     assert.ok(output.includes('Received SIGTERM'), `output was:\n${output}`);
   });
 
   it('exits with code 1 and logs the signal on SIGINT', async () => {
+    const ready = nextConnection();
     const {exitCode, output} = await runIndex({...BASE_ENV, MONGO_URI: mongoUri},
-      {signalAfterMs: 3000, signal: 'SIGINT'});
+      {signalAfterMs: 3000, signal: 'SIGINT', readyGate: ready});
     assert.strictEqual(exitCode, 1);
     assert.ok(output.includes('Received SIGINT'), `output was:\n${output}`);
   });
