@@ -4,7 +4,7 @@
   "operation": "UPDATE",
   "failOnError": true,
   "keepSplitterReport": "NONE",
-  "rawPayload": "[{\"leader\":\"00000nam a2200000 a 4500\",\"fields\":[{\"tag\":\"245\",\"ind1\":\"1\",\"ind2\":\" \",\"subfields\":[{\"code\":\"a\",\"value\":\"foo.\"}]}]}]",
+  "rawPayload": "[{\"leader\":\"00000nam a2200000 i 4500\",\"fields\":[{\"tag\":\"245\",\"ind1\":\"1\",\"ind2\":\" \",\"subfields\":[{\"code\":\"a\",\"value\":\"foo.\"}]}]}]",
   "expected": {
     "result": "rejected",
     "rejectStatus": 422,

@@ -48,9 +48,12 @@ const runIndex = (env, {signalAfterMs = null, signal = null, nodeArgs = [], read
   });
 
 describe('index (subprocess: process entry wiring)', () => {
-  // A dumb TCP socket that accepts but never answers: mongoFactory's
-  // client.connect() hangs on it, keeping the app alive so the signal
-  // handlers can be exercised.
+  // A dumb TCP socket that accepts but never answers, standing in for
+  // MongoDB. It cannot be mocked: src/index.js can only be exercised in a
+  // spawned subprocess (module-level run(), env read at import), and a
+  // separate process gives us no injection point (house rule: no
+  // mock.module). The child's mongoFactory connect hangs on this socket,
+  // keeping the app alive so the signal handlers can be exercised.
   let socketServer;
   let mongoUri;
   const liveSockets = new Set();

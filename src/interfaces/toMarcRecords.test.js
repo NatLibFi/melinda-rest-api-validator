@@ -9,7 +9,7 @@ import streamToRecordsFactory from './toMarcRecords.js';
 
 MarcRecord.setValidationOptions({subfieldValues: false});
 
-const LEADER = '00000nam a2200000 a 4500';
+const LEADER = '00000nam a2200000 i 4500';
 
 // streamToRecords takes the stream + operators as params, so no DI seam is
 // needed; the fakes capture the outcomes (checked/queued/removed queues,

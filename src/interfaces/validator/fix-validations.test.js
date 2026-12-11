@@ -9,7 +9,7 @@ import {fixValidationsFactory} from './fix-validations.js';
 
 MarcRecord.setValidationOptions({subfieldValues: false});
 
-const LEADER = '00000nam a2200000 a 4500';
+const LEADER = '00000nam a2200000 i 4500';
 
 // The approved DI seam (optional sruClient in the options arg) lets us pass
 // a fake SRU client in the established utils.test.js pattern:

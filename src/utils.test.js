@@ -21,7 +21,7 @@ import {
 
 MarcRecord.setValidationOptions({subfieldValues: false});
 
-const LEADER = '00000nam a2200000 a 4500';
+const LEADER = '00000nam a2200000 i 4500';
 
 function makeRecord(fields) {
   return new MarcRecord({leader: LEADER, fields}, {subfieldValues: false});

@@ -7,7 +7,7 @@
   "validateRecords": true,
   "records": [
     {
-      "leader": "00000nam a2200000 a 4500",
+      "leader": "00000nam a2200000 i 4500",
       "fields": [
         {
           "tag": "001",
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "leader": "00000nam a2200000 a 4500",
+      "leader": "00000nam a2200000 i 4500",
       "fields": [
         {
           "tag": "001",
@@ -81,7 +81,7 @@
           "id": "000000001"
         },
         "data": {
-          "leader": "00000nam a2200000 a 4500",
+          "leader": "00000nam a2200000 i 4500",
           "fields": [
             {
               "tag": "001",
@@ -125,7 +125,7 @@
           "id": "000000002"
         },
         "data": {
-          "leader": "00000nam a2200000 a 4500",
+          "leader": "00000nam a2200000 i 4500",
           "fields": [
             {
               "tag": "001",

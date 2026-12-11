@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import {fixes} from '@natlibfi/melinda-rest-api-commons';
 import {candidateSearch, matchDetection} from '@natlibfi/melinda-record-matching';
+import {ENV_VARIABLES} from './constants.js';
 
 const CONFIG_PATH = path.join(import.meta.dirname, 'config.js');
 
@@ -14,27 +15,9 @@ const CONFIG_PATH = path.join(import.meta.dirname, 'config.js');
 // own subprocess: the child imports src/config.js with a specific env and
 // prints the selected exports as one JSON line, which the parent asserts on.
 // Related assertions are batched per spawn to keep the spawn count sane.
-const MANAGED_VARIABLES = [
-  'POLL_REQUEST',
-  'POLL_WAIT_TIME',
-  'AMQP_URL',
-  'MONGO_URI',
-  'RECORD_TYPE',
-  'SRU_URL',
-  'FAIL_BULK_ON_ERROR',
-  'KEEP_SPLITTER_REPORT',
-  'VALIDATOR_MATCH_PACKAGES',
-  'STOP_WHEN_FOUND',
-  'ACCEPT_ZERO_WITH_MAX_CANDIDATES',
-  'LOG_NO_MATCHES',
-  'LOG_INPUT_RECORD',
-  'LOG_RESULT_RECORD',
-  'MATCH_FAILURES_AS_NEW',
-  'ISSN_POSITIVE_WEIGHT',
-  'MATCHING_TRESHOLD',
-  'MAX_MATCHES',
-  'MAX_CANDIDATES'
-];
+// The variable list is shared with src/config.js (src/constants.js): the
+// child env is stripped of exactly the names config.js reads.
+const MANAGED_VARIABLES = ENV_VARIABLES;
 
 const createChildEnv = (overrides) => {
   const env = {...process.env};
