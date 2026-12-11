@@ -4,42 +4,62 @@ import {parseBoolean} from '@natlibfi/melinda-commons';
 import {readEnvironmentVariable} from '@natlibfi/melinda-backend-commons';
 import {candidateSearch, matchDetection} from '@natlibfi/melinda-record-matching';
 import {fixes} from '@natlibfi/melinda-rest-api-commons';
+import {
+  ACCEPT_ZERO_WITH_MAX_CANDIDATES,
+  AMQP_URL,
+  FAIL_BULK_ON_ERROR,
+  ISSN_POSITIVE_WEIGHT,
+  KEEP_SPLITTER_REPORT,
+  LOG_INPUT_RECORD,
+  LOG_NO_MATCHES,
+  LOG_RESULT_RECORD,
+  MATCH_FAILURES_AS_NEW,
+  MATCHING_TRESHOLD,
+  MAX_CANDIDATES,
+  MAX_MATCHES,
+  MONGO_URI,
+  POLL_REQUEST,
+  POLL_WAIT_TIME,
+  RECORD_TYPE,
+  SRU_URL,
+  STOP_WHEN_FOUND,
+  VALIDATOR_MATCH_PACKAGES
+} from './constants.js';
 
 const debug = createDebugLogger('@natlibfi/melinda-rest-api-validator:config');
 //const debugData = debug.extend('data');
 
 // Poll variables
-export const pollRequest = readEnvironmentVariable('POLL_REQUEST', {defaultValue: 0, format: v => parseBoolean(v)});
-export const pollWaitTime = parseInt(readEnvironmentVariable('POLL_WAIT_TIME', {defaultValue: 1000}), 10);
+export const pollRequest = readEnvironmentVariable(POLL_REQUEST, {defaultValue: 0, format: v => parseBoolean(v)});
+export const pollWaitTime = parseInt(readEnvironmentVariable(POLL_WAIT_TIME, {defaultValue: 1000}), 10);
 
 // Amqp variables to priority
-export const amqpUrl = readEnvironmentVariable('AMQP_URL', {defaultValue: 'amqp://127.0.0.1:5672/'});
+export const amqpUrl = readEnvironmentVariable(AMQP_URL, {defaultValue: 'amqp://127.0.0.1:5672/'});
 
 // Mongo variables to bulk
-export const mongoUri = readEnvironmentVariable('MONGO_URI', {defaultValue: 'mongodb://127.0.0.1:27017/db'});
+export const mongoUri = readEnvironmentVariable(MONGO_URI, {defaultValue: 'mongodb://127.0.0.1:27017/db'});
 
-export const recordType = readEnvironmentVariable('RECORD_TYPE');
+export const recordType = readEnvironmentVariable(RECORD_TYPE);
 
 export const splitterOptions = {
   // failBulkError: fail processing whole bulk of records if there's error on serializing a record
-  failBulkOnError: readEnvironmentVariable('FAIL_BULK_ON_ERROR', {defaultValue: 1, format: v => parseBoolean(v)}),
+  failBulkOnError: readEnvironmentVariable(FAIL_BULK_ON_ERROR, {defaultValue: 1, format: v => parseBoolean(v)}),
   // keepSplitterReport: ALL/NONE/ERROR
-  keepSplitterReport: readEnvironmentVariable('KEEP_SPLITTER_REPORT', {defaultValue: 'ERROR'})
+  keepSplitterReport: readEnvironmentVariable(KEEP_SPLITTER_REPORT, {defaultValue: 'ERROR'})
 };
 
-//const validatorMatchPackages = readEnvironmentVariable('VALIDATOR_MATCH_PACKAGES', {defaultValue: 'IDS,STANDARD_IDS,CONTENT'}).split(',');
-const validatorMatchPackages = readEnvironmentVariable('VALIDATOR_MATCH_PACKAGES', {defaultValue: 'IDS,STANDARD_IDS,CONTENTALT'}).split(',');
-const stopWhenFound = readEnvironmentVariable('STOP_WHEN_FOUND', {defaultValue: 1, format: v => parseBoolean(v)});
-const acceptZeroWithMaxCandidates = readEnvironmentVariable('ACCEPT_ZERO_WITH_MAX_CANDIDATES', {defaultValue: 0, format: v => parseBoolean(v)});
-const logNoMatches = readEnvironmentVariable('LOG_NO_MATCHES', {defaultValue: 0, format: v => parseBoolean(v)});
-const logInputRecord = readEnvironmentVariable('LOG_INPUT_RECORD', {defaultValue: 0, format: v => parseBoolean(v)});
-const logResultRecord = readEnvironmentVariable('LOG_RESULT_RECORD', {defaultValue: 0, format: v => parseBoolean(v)});
+const validatorMatchPackages = readEnvironmentVariable(VALIDATOR_MATCH_PACKAGES, {defaultValue: 'IDS,STANDARD_IDS,CONTENTALT'}).split(',');
+const stopWhenFound = readEnvironmentVariable(STOP_WHEN_FOUND, {defaultValue: 1, format: v => parseBoolean(v)});
+const acceptZeroWithMaxCandidates = readEnvironmentVariable(ACCEPT_ZERO_WITH_MAX_CANDIDATES, {defaultValue: 0, format: v => parseBoolean(v)});
+const logNoMatches = readEnvironmentVariable(LOG_NO_MATCHES, {defaultValue: 0, format: v => parseBoolean(v)});
+const logInputRecord = readEnvironmentVariable(LOG_INPUT_RECORD, {defaultValue: 0, format: v => parseBoolean(v)});
+const logResultRecord = readEnvironmentVariable(LOG_RESULT_RECORD, {defaultValue: 0, format: v => parseBoolean(v)});
 
 // Note: matchFailuresAsNew from operationSettings of the job overrides this default setting given in environmental variables
-const matchFailuresAsNew = readEnvironmentVariable('MATCH_FAILURES_AS_NEW', {defaultValue: false, format: v => parseBoolean(v)});
+const matchFailuresAsNew = readEnvironmentVariable(MATCH_FAILURES_AS_NEW, {defaultValue: false, format: v => parseBoolean(v)});
 
 // Positive score awarded by the ISSN feature for a shared ISSN in the STANDARD_IDS strategy
-const issnPositiveWeight = readEnvironmentVariable('ISSN_POSITIVE_WEIGHT', {defaultValue: 0.75, format: v => Number(v)});
+const issnPositiveWeight = readEnvironmentVariable(ISSN_POSITIVE_WEIGHT, {defaultValue: 0.75, format: v => Number(v)});
 
 // We could have also settings matchValidation and merge here
 
@@ -48,7 +68,7 @@ export const validatorOptions = {
   preValidationFixOptions: generatePreValidationFixOptions(),
   postMergeFixOptions: generatePostMergeFixOptions(),
   preImportFixOptions: generatePreImportFixOptions(),
-  sruUrl: readEnvironmentVariable('SRU_URL'),
+  sruUrl: readEnvironmentVariable(SRU_URL),
   matchOptionsList: generateMatchOptionsList(),
   stopWhenFound,
   acceptZeroWithMaxCandidates,
@@ -73,7 +93,7 @@ function generateMatchOptions(validatorMatchPackage) {
     maxCandidates: generateMaxCandidates(validatorMatchPackage),
     returnFailures: true,
     search: {
-      url: readEnvironmentVariable('SRU_URL'),
+      url: readEnvironmentVariable(SRU_URL),
       searchSpec: generateSearchSpec(validatorMatchPackage)
     },
     detection: {
@@ -103,7 +123,7 @@ function generateMaxMatches(validatorMatchPackage) {
   }
 
   debug(`MaxMatches for ${validatorMatchPackage} uses environment variable`);
-  return readEnvironmentVariable('MAX_MATCHES', {defaultValue: 1, format: v => Number(v)});
+  return readEnvironmentVariable(MAX_MATCHES, {defaultValue: 1, format: v => Number(v)});
 }
 
 function generateMaxCandidates(validatorMatchPackage) {
@@ -133,12 +153,12 @@ function generateMaxCandidates(validatorMatchPackage) {
 
 
   debug(`MaxCandidates for ${validatorMatchPackage} uses environment variable`);
-  return readEnvironmentVariable('MAX_CANDIDATES', {defaultValue: 25, format: v => Number(v)});
+  return readEnvironmentVariable(MAX_CANDIDATES, {defaultValue: 25, format: v => Number(v)});
 }
 
 function generateThreshold(validatorMatchPackage) {
   debug(`Threshold for ${validatorMatchPackage} uses environment variable`);
-  return readEnvironmentVariable('MATCHING_TRESHOLD', {defaultValue: 0.8999, format: v => Number(v)});
+  return readEnvironmentVariable(MATCHING_TRESHOLD, {defaultValue: 0.8999, format: v => Number(v)});
 }
 
 function generatePreValidationFixOptions() {
