@@ -6,7 +6,7 @@ import {MARCXML} from '@natlibfi/marc-record-serializers';
 import {Error as ValidationError} from '@natlibfi/melinda-commons';
 import validatorFactory from './index.js';
 
-const LEADER = '00000nam a2200000 a 4500';
+const LEADER = '00000nam a2200000 i 4500';
 
 function makeRecordObject(fields) {
   return {leader: LEADER, fields};

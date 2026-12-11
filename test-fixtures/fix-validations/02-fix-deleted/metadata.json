@@ -3,7 +3,7 @@
   "fixType": "FIX",
   "validate": true,
   "sruScenario": "found",
-  "leader": "00000dam a2200000 a 4500",
+  "leader": "00000dam a2200000 i 4500",
   "recordFields": [
     {
       "tag": "001",

@@ -8,7 +8,7 @@ import {MARCXML} from '@natlibfi/marc-record-serializers';
 import {Error as ApiError} from '@natlibfi/melinda-commons';
 import startApp from './app.js';
 
-const LEADER = '00000nam a2200000 a 4500';
+const LEADER = '00000nam a2200000 i 4500';
 
 function titleField(value) {
   return {tag: '245', ind1: '1', ind2: ' ', subfields: [{code: 'a', value: value}]};

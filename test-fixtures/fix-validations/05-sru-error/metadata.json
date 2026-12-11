@@ -3,7 +3,7 @@
   "fixType": "FIX",
   "validate": true,
   "sruScenario": "error",
-  "leader": "00000nam a2200000 a 4500",
+  "leader": "00000nam a2200000 i 4500",
   "recordFields": [
     {
       "tag": "001",

@@ -65,7 +65,7 @@ describe('validateChanges', () => {
   });
 
   describe('leader and Aleph-internal field normalization', () => {
-    const LEADER = '00000nam a2200000 a 4500';
+    const LEADER = '00000nam a2200000 i 4500';
 
     function makeRecord(leader = LEADER, extraFields = []) {
       return new MarcRecord({leader, fields: [{tag: '245', ind1: '1', ind2: ' ', subfields: [{code: 'a', value: 'foo.'}]}, ...extraFields]}, {subfieldValues: false});
@@ -137,7 +137,7 @@ describe('validateChanges', () => {
     });
 
     it('Should treat records differing only in LDR/05 n vs c as unchanged', () => {
-      const result = validateChanges({incomingRecord: makeRecord('00000cam a2200000 a 4500'), existingRecord: makeRecord('00000nam a2200000 a 4500')});
+      const result = validateChanges({incomingRecord: makeRecord('00000cam a2200000 i 4500'), existingRecord: makeRecord('00000nam a2200000 i 4500')});
 
       assert.equal(result.changeValidationResult, false);
     });
